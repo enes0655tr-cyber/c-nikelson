@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crank–Nicolson PDE Lab | Çok Alanlı Simülatör</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --accent: #0d9488;
+      --err: #dc2626;
+      --ok: #15803d;
+      --warn-bg: #fffbeb;
+      --warn-bd: #fde68a;
+      --warn-tx: #92400e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 1.5rem 1rem 3rem;
+      line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      border-radius: 16px;
+      padding: 1.75rem 2rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+    }
+    .hero .kicker {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #93c5fd;
+      font-weight: 700;
+      margin: 0 0 0.25rem;
+    }
+    .hero h1 { margin: 0 0 0.4rem; font-size: 1.9rem; }
+    .hero p { margin: 0; color: #dbeafe; max-width: 780px; font-size: 0.96rem; }
+
+    /* Sekme Menüsü */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.6rem;
+      margin-bottom: 1.25rem;
+    }
+    .tab-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 0.85rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+    .tab-btn:hover { border-color: #93c5fd; color: var(--primary); }
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1rem;
+      margin-bottom: 1.15rem;
+    }
+    .panel-head h2 { margin: 0 0 0.25rem; font-size: 1.35rem; }
+    .panel-head .eq-badge {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .desc { margin: 0; color: var(--muted); font-size: 0.94rem; }
+
+    /* Parametre Kutuları */
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 0.85rem;
+      align-items: end;
+      margin-bottom: 1rem;
+    }
+    .field { display: flex; flex-direction: column; gap: 0.3rem; }
+    label { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+    input, select {
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    .btn {
+      padding: 0.58rem 1.1rem;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--primary-dark); }
+
+    .note-box {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-bd);
+      color: var(--warn-tx);
+      padding: 0.6rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    /* Özet Kartları */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    .stat {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+    }
+    .stat .k { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+    .stat .v { font-size: 1.05rem; font-weight: 700; margin-top: 0.2rem; font-variant-numeric: tabular-nums; color: #0f172a; }
+
+    /* Grafikler */
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .chart-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem;
+    }
+    .chart-card h3 { margin: 0 0 0.5rem; font-size: 0.95rem; text-align: center; color: #334155; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.9rem;
+      justify-content: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.4rem;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .dot { width: 14px; height: 3px; display: inline-block; border-radius: 2px; }
+
+    /* Tablo */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--border); text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: #f8fafc; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; }
+    .err { color: var(--err); }
+    .ok { color: var(--ok); }
+    footer { text-align: center; color: #64748b; font-size: 0.85rem; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <p class="kicker">Sayısal Kısmi Diferansiyel Denklemler • Thomas Algoritması</p>
+      <h1>Crank–Nicolson Çok Alanlı Simülasyon Laboratuvarı</h1>
+      <p>
+        İkinci mertebeden, koşulsuz kararlı örtük <strong>Crank–Nicolson</strong> şeması ile
+        ısı transferi, finansal opsiyon fiyatlama, ilaç difüzyonu, kirletici taşınımı, batarya elektrokimyası ve
+        çok katmanlı malzeme modellerini gerçek zamanlı hesaplayın ve görselleştirin.
+      </p>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab-btn active" data-model="heat">1. Isı / Difüzyon</button>
+      <button class="tab-btn" data-model="bs">2. Finans (Black–Scholes)</button>
+      <button class="tab-btn" data-model="drug">3. Biyomedikal (İlaç)</button>
+      <button class="tab-btn" data-model="pollutant">4. Çevre (Kirletici)</button>
+      <button class="tab-btn" data-model="battery">5. Batarya (Li-Ion)</button>
+      <button class="tab-btn" data-model="material">6. Malzeme / Jeofizik</button>
+    </nav>
+
+    <main class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 id="model-title">1. Isı / Difüzyon Denklemi</h2>
+          <p class="desc" id="model-desc"></p>
+        </div>
+        <div class="eq-badge" id="model-eq">u_t = α u_xx</div>
+      </div>
+
+      <div class="controls" id="controls-container"></div>
+      <div class="note-box" id="note-box"></div>
+
+      <div class="stats" id="stats-container"></div>
+
+      <div class="charts">
+        <div class="chart-card">
+          <h3 id="chart1-title">Profil Evrimi</h3>
+          <div id="svg-1"></div>
+          <div class="legend" id="chart1-legend"></div>
+        </div>
+        <div class="chart-card">
+          <h3 id="chart2-title">Analiz Grafiği</h3>
+          <div id="svg-2"></div>
+          <div class="legend" id="chart2-legend"></div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead id="tbl-head"></thead>
+          <tbody id="tbl-body"></tbody>
+        </table>
+      </div>
+    </main>
+
+    <footer>
+      Crank–Nicolson PDE Lab • Saf HTML/JS + SVG • GitHub Pages Uyumlu
+    </footer>
+  </div>
+
+  <script>
+    // Ortak Thomas Algoritması (Üç köşegenli doğrusal sistem çözücü)
+    function solveTridiagonal(lower, diag, upper, rhs) {
+      const n = rhs.length;
+      if (n === 1) return new Float64Array([rhs[0] / diag[0]]);
+      const cStar = new Float64Array(n - 1);
+      const dStar = new Float64Array(n);
+
+      cStar[0] = upper[0] / diag[0];
+      dStar[0] = rhs[0] / diag[0];
+
+      for (let i = 1; i < n - 1; i++) {
+        const denom = diag[i] - lower[i - 1] * cStar[i - 1];
+        cStar[i] = upper[i] / denom;
+        dStar[i] = (rhs[i] - lower[i - 1] * dStar[i - 1]) / denom;
+      }
+
+      const lastDenom = diag[n - 1] - lower[n - 2] * cStar[n - 2];
+      dStar[n - 1] = (rhs[n - 1] - lower[n - 2] * dStar[n - 2]) / lastDenom;
+
+      const x = new Float64Array(n);
+      x[n - 1] = dStar[n - 1];
+      for (let i = n - 2; i >= 0; i--) {
+        x[i] = dStar[i] - cStar[i] * x[i + 1];
+      }
+      return x;
+    }
+
+    // Normal CDF (Black–Scholes karşılaştırması için)
+    function normCdf(x) {
+      const t = 1 / (1 + 0.2316419 * Math.abs(x));
+      const d = 0.3989423 * Math.exp(-x * x / 2);
+      const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+      return x > 0 ? 1 - p : p;
+    }
+
+    // Genel SVG Çoklu Eğri Çizici
+    function makeLineSvg({ x, series, xLabel, yLabel, fillLast = false }) {
+      const w = 480, h = 300;
+      const padL = 60, padR = 18, padT = 18, padB = 38;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      const xMin = x[0], xMax = x[x.length - 1];
+      let yMin = Infinity, yMax = -Infinity;
+      for (const s of series) {
+        for (let i = 0; i < s.y.length; i++) {
+          const val = s.y[i];
+          if (Number.isFinite(val)) {
+            if (val < yMin) yMin = val;
+            if (val > yMax) yMax = val;
+          }
+        }
+      }
+      if (!Number.isFinite(yMin) || !Number.isFinite(yMax) || Math.abs(yMax - yMin) < 1e-12) {
+        yMin = 0; yMax = 1;
+      }
+      const m = (yMax - yMin) * 0.08;
+      yMin -= m; yMax += m;
+      if (fillLast && yMin < 0 && series[0].y.every(v => v >= 0)) yMin = 0;
+
+      const mapX = xv => padL + ((xv - xMin) / (xMax - xMin)) * plotW;
+      const mapY = yv => padT + plotH - ((yv - yMin) / (yMax - yMin)) * plotH;
+
+      let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" xmlns="http://www.w3.org/2000/svg">`;
+      svg += `<rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#ffffff"/>`;
+
+      for (let k = 0; k <= 4; k++) {
+        const yv = yMin + (yMax - yMin) * (k / 4);
+        const py = mapY(yv);
+        const yStr = (Math.abs(yv) > 0 && Math.abs(yv) < 0.01) ? yv.toExponential(1) : yv.toFixed(2);
+        svg += `<line x1="${padL}" y1="${py.toFixed(1)}" x2="${w - padR}" y2="${py.toFixed(1)}" stroke="#e2e8f0"/>`;
+        svg += `<text x="${padL - 6}" y="${(py + 3.5).toFixed(1)}" font-size="9.5" fill="#64748b" text-anchor="end">${yStr}</text>`;
+
+        const xv = xMin + (xMax - xMin) * (k / 4);
+        const px = mapX(xv);
+        svg += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${padT + plotH}" stroke="#e2e8f0"/>`;
+        svg += `<text x="${px.toFixed(1)}" y="${padT + plotH + 15}" font-size="9.5" fill="#64748b" text-anchor="middle">${xv.toFixed(2)}</text>`;
+      }
+
+      svg += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#94a3b8"/>`;
+      svg += `<text x="${padL + plotW / 2}" y="${h - 6}" font-size="11" fill="#334155" text-anchor="middle">${xLabel}</text>`;
+      svg += `<text x="14" y="${padT + plotH / 2}" font-size="11" fill="#334155" text-anchor="middle" transform="rotate(-90 14 ${padT + plotH / 2})">${yLabel}</text>`;
+
+      series.forEach((s, idx) => {
+        let pts = "";
+        for (let i = 0; i < x.length; i++) {
+          pts += `${mapX(x[i]).toFixed(2)},${mapY(s.y[i]).toFixed(2)} `;
+        }
+        if (fillLast && idx === series.length - 1) {
+          const area = `${mapX(x[0]).toFixed(2)},${mapY(0).toFixed(2)} ${pts}${mapX(x[x.length - 1]).toFixed(2)},${mapY(0).toFixed(2)}`;
+          svg += `<polygon fill="rgba(220,38,38,0.12)" points="${area}"/>`;
+        }
+        const dash = s.dashed ? 'stroke-dasharray="5,4"' : '';
+        svg += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width || 2.1}" ${dash} points="${pts.trim()}"/>`;
+      });
+
+      svg += `</svg>`;
+      return svg;
+    }
+
+    // Model Tanımları
+    const MODELS = {
+      heat: {
+        title: "1. Isı / Difüzyon Denklemi",
+        eq: "u_t = α u_xx",
+        desc: "Sabit katsayılı 1B ısı iletimi. u(x,0) = sin(πx/L) + x/L başlangıç koşulu ve tam analitik çözüm ile hata analizi yapılır.",
+        params: [
+          { id: "L", label: "Uzunluk (L)", val: 1, step: "any" },
+          { id: "T", label: "Süre (T)", val: 0.2, step: "any" },
+          { id: "alpha", label: "Yayılım (α)", val: 1, step: "any" },
+          { id: "nx", label: "Uzay Bölmesi (nx)", val: 40, step: 1 },
+          { id: "nt", label: "Zaman Adımı (nt)", val: 80, step: 1 }
+        ],
+        solve(p) {
+          const dx = p.L / p.nx, dt = p.T / p.nt;
+          const r = p.alpha * dt / (2 * dx * dx);
+          const x = Float64Array.from({ length: p.nx + 1 }, (_, i) => i * dx);
+          const u = Array.from({ length: p.nt + 1 }, () => new Float64Array(p.nx + 1));
+          for (let i = 0; i <= p.nx; i++) u[0][i] = Math.sin(Math.PI * x[i] / p.L) + x[i] / p.L;
+
+          const m = p.nx - 1;
+          const lower = new Float64Array(m - 1).fill(-r);
+          const diag = new Float64Array(m).fill(1 + 2 * r);
+          const upper = new Float64Array(m - 1).fill(-r);
+
+          for (let n = 0; n < p.nt; n++) {
+            u[n + 1][0] = 0; u[n + 1][p.nx] = 1;
+            const rhs = new Float64Array(m);
+            for (let i = 1; i <= m; i++) rhs[i - 1] = r * u[n][i - 1] + (1 - 2 * r) * u[n][i] + r * u[n][i + 1];
+            rhs[m - 1] += r * 1;
+            const inner = solveTridiagonal(lower, diag, upper, rhs);
+            for (let i = 1; i <= m; i++) u[n + 1][i] = inner[i - 1];
+          }
+
+          const exact = x.map(xi => Math.exp(-Math.pow(Math.PI / p.L, 2) * p.alpha * p.T) * Math.sin(Math.PI * xi / p.L) + xi / p.L);
+          const err = x.map((_, i) => Math.abs(u[p.nt][i] - exact[i]));
+          const maxErr = Math.max(...err);
+          const st = [0, Math.round(p.nt * 0.25), Math.round(p.nt * 0.5), p.nt];
+          const cols = ["#2563eb", "#ea580c", "#16a34a", "#dc2626"];
+
+          return {
+            stats: [
+              ["r = α·dt/(2dx²)", r.toExponential(3)],
+              ["dx", dx.toExponential(3)],
+              ["dt", dt.toExponential(3)],
+              ["Maks. Hata", maxErr.toExponential(6)]
+            ],
+            chart1Title: "Zaman Profilleri u(x,t)",
+            chart1: makeLineSvg({
+              x, xLabel: "Konum (x)", yLabel: "u(x,t)",
+              series: [
+                ...st.map((s, k) => ({ label: `t=${(s * dt).toFixed(3)}`, color: cols[k], y: u[s] })),
+                { label: "Tam", color: "#0f172a", y: exact, dashed: true, width: 1.7 }
+              ]
+            }),
+            chart1Legend: [...st.map((s, k) => [`t=${(s * dt).toFixed(3)}`, cols[k]]), ["tam çözüm", "#0f172a"]],
+            chart2Title: `Mutlak Hata (t = ${p.T})`,
+            chart2: makeLineSvg({
+              x, xLabel: "Konum (x)", yLabel: "|u − u_tam|",
+              fillLast: true,
+              series: [{ color: "#dc2626", y: err, width: 2.2 }]
+            }),
+            chart2Legend: [["|u_sayısal − u_tam|", "#dc2626"]],
+            headers: ["x", "Sayısal", "Tam", "Mutlak Hata"],
+            rows: sampleIndices(p.nx).map(i => [x[i].toFixed(4), u[p.nt][i].toExponential(5), exact[i].toExponential(5), err[i].toExponential(5)])
+          };
+        }
+      },
+
+      bs: {
+        title: "2. Finansal Opsiyon Fiyatlama (Black–Scholes)",
+        eq: "V_τ = ½σ²S²V_SS + rSV_S − rV",
+        desc: "Avrupa Call opsiyonunun Crank–Nicolson ile geriye doğru (τ = T−t) sayısal fiyatlaması ve analitik Black–Scholes ile karşılaştırması.",
+        params: [
+          { id: "Smax", label: "Maks. Fiyat (Smax)", val: 200, step: "any" },
+          { id: "K", label: "Kullanım Fiyatı (K)", val: 100, step: "any" },
+          { id: "T", label: "Vade (Yıl, T)", val: 1.0, step: "any" },
+          { id: "sigma", label: "Volatilite (σ)", val: 0.2, step: "any" },
+          { id: "rate", label: "Faiz Oranı (r)", val: 0.05, step: "any" },
+          { id: "nx", label: "Fiyat Adımı (nS)", val: 80, step: 1 },
+          { id: "nt", label: "Zaman Adımı (nt)", val: 100, step: 1 }
+        ],
+        solve(p) {
+          const dS = p.Smax / p.nx, dt = p.T / p.nt;
+          const S = Float64Array.from({ length: p.nx + 1 }, (_, i) => i * dS);
+          const V = new Float64Array(p.nx + 1);
+          for (let i = 0; i <= p.nx; i++) V[i] = Math.max(S[i] - p.K, 0);
+
+          const m = p.nx - 1;
+          const a = new Float64Array(m), b = new Float64Array(m), c = new Float64Array(m);
+          for (let i = 1; i <= m; i++) {
+            const sig2i2 = p.sigma * p.sigma * i * i;
+            const ri = p.rate * i;
+            a[i - 1] = 0.25 * dt * (sig2i2 - ri);
+            b[i - 1] = -0.5 * dt * (sig2i2 + p.rate);
+            c[i - 1] = 0.25 * dt * (sig2i2 + ri);
+          }
+
+          const lower = new Float64Array(m - 1);
+          const diag = new Float64Array(m);
+          const upper = new Float64Array(m - 1);
+          for (let k = 0; k < m; k++) {
+            diag[k] = 1 - b[k];
+            if (k < m - 1) {
+              lower[k] = -a[k + 1];
+              upper[k] = -c[k];
+            }
+          }
+
+          for (let n = 0; n < p.nt; n++) {
+            const tauNext = (n + 1) * dt;
+            const bcLeft = 0;
+            const bcRight = p.Smax - p.K * Math.exp(-p.rate * tauNext);
+            const rhs = new Float64Array(m);
+            for (let i = 1; i <= m; i++) {
+              rhs[i - 1] = a[i - 1] * V[i - 1] + (1 + b[i - 1]) * V[i] + c[i - 1] * V[i + 1];
+            }
+            rhs[0] += a[0] * bcLeft;
+            rhs[m - 1] += c[m - 1] * bcRight;
+            const inner = solveTridiagonal(lower, diag, upper, rhs);
+            V[0] = bcLeft; V[p.nx] = bcRight;
+            for (let i = 1; i <= m; i++) V[i] = inner[i - 1];
+          }
+
+          const exact = S.map(si => {
+            if (si <= 0) return 0;
+            const d1 = (Math.log(si / p.K) + (p.rate + 0.5 * p.sigma * p.sigma) * p.T) / (p.sigma * Math.sqrt(p.T));
+            const d2 = d1 - p.sigma * Math.sqrt(p.T);
+            return si * normCdf(d1) - p.K * Math.exp(-p.rate * p.T) * normCdf(d2);
+          });
+          const err = S.map((_, i) => Math.abs(V[i] - exact[i]));
+          const delta = S.map((_, i) => (i === 0 ? 0 : i === p.nx ? 1 : (V[i + 1] - V[i - 1]) / (2 * dS)));
+          const atmIdx = Math.round(p.K / dS);
+
+          return {
+            stats: [
+              ["ATM Opsiyon (S=K)", V[atmIdx].toFixed(4)],
+              ["ATM Analitik", exact[atmIdx].toFixed(4)],
+              ["ATM Delta (∂V/∂S)", delta[atmIdx].toFixed(4)],
+              ["Maks. Hata", Math.max(...err).toExponential(3)]
+            ],
+            chart1Title: "Avrupa Call Fiyatı V(S, 0)",
+            chart1: makeLineSvg({
+              x: S, xLabel: "Dayanak Varlık Fiyatı (S)", yLabel: "Opsiyon Değeri (V)",
+              series: [
+                { color: "#94a3b8", y: S.map(si => Math.max(si - p.K, 0)), dashed: true },
+                { color: "#2563eb", y: V, width: 2.3 },
+                { color: "#0f172a", y: exact, dashed: true, width: 1.5 }
+              ]
+            }),
+            chart1Legend: [["Payoff (t=T)", "#94a3b8"], ["Crank–Nicolson", "#2563eb"], ["Analitik BS", "#0f172a"]],
+            chart2Title: "Delta Hassasiyeti (Δ = ∂V/∂S)",
+            chart2: makeLineSvg({
+              x: S, xLabel: "Dayanak Varlık Fiyatı (S)", yLabel: "Delta",
+              series: [{ color: "#0d9488", y: delta, width: 2.3 }]
+            }),
+            chart2Legend: [["Delta (0 → 1)", "#0d9488"]],
+            headers: ["S", "Sayısal V", "Analitik BS", "Delta (Δ)"],
+            rows: sampleIndices(p.nx).map(i => [S[i].toFixed(2), V[i].toFixed(4), exact[i].toFixed(4), delta[i].toFixed(4)])
+          };
+        }
+      },
+
+      drug: {
+        title: "3. Biyomedikal İlaç Salınımı ve Doku Difüzyonu",
+        eq: "C_t = D C_xx,   C(0,t) = C0·e^(−k·t)",
+        desc: "Kapsül veya kan damarından dokuya doğru ilaç konsantrasyonunun zamanla azalan sınır koşulu altında yayılımını modeller.",
+        params: [
+          { id: "L", label: "Doku Kalınlığı (cm)", val: 1.0, step: "any" },
+          { id: "T", label: "Süre (Saat)", val: 4.0, step: "any" },
+          { id: "D", label: "Difüzyon Katsayısı (D)", val: 0.08, step: "any" },
+          { id: "k", label: "Yıkım / Azalma (k)", val: 0.35, step: "any" },
+          { id: "C0", label: "Başlangıç Dozu (C0)", val: 100, step: "any" },
+          { id: "nx", label: "Uzay Bölmesi (nx)", val: 50, step: 1 },
+          { id: "nt", label: "Zaman Adımı (nt)", val: 100, step: 1 }
+        ],
+        solve(p) {
+          const dx = p.L / p.nx, dt = p.T / p.nt;
+          const r = p.D * dt / (2 * dx * dx);
+          const x = Float64Array.from({ length: p.nx + 1 }, (_, i) => i * dx);
+          const u = Array.from({ length: p.nt + 1 }, () => new Float64Array(p.nx + 1));
+          u[0][0] = p.C0;
+
+          const m = p.nx - 1;
+          const lower = new Float64Array(m - 1).fill(-r);
+          const diag = new Float64Array(m).fill(1 + 2 * r);
+          const upper = new Float64Array(m - 1).fill(-r);
+
+          const midConc = new Float64Array(p.nt + 1);
+          const timeArr = Float64Array.from({ length: p.nt + 1 }, (_, n) => n * dt);
+          const midIdx = Math.floor(p.nx / 2);
+
+          for (let n = 0; n < p.nt; n++) {
+            const tNext = (n + 1) * dt;
+            const bcL = p.C0 * Math.exp(-p.k * tNext);
+            const rhs = new Float64Array(m);
+            for (let i = 1; i <= m; i++) rhs[i - 1] = r * u[n][i - 1] + (1 - 2 * r) * u[n][i] + r * u[n][i + 1];
+            rhs[0] += r * bcL;
+            const inner = solveTridiagonal(lower, diag, upper, rhs);
+            u[n + 1][0] = bcL; u[n + 1][p.nx] = 0;
+            for (let i = 1; i <= m; i++) u[n + 1][i] = inner[i - 1];
+            midConc[n + 1] = u[n + 1][midIdx];
+          }
+
+          const st = [Math.round(p.nt * 0.1), Math.round(p.nt * 0.35), Math.round(p.nt * 0.65), p.nt];
+          const cols = ["#2563eb", "#0d9488", "#d97706", "#dc2626"];
+
+          return {
+            stats: [
+              ["x = L/2 Maks. Doz", Math.max(...midConc).toFixed(2)],
+              ["Bitiş Sınır Dozu", (p.C0 * Math.exp(-p.k * p.T)).toFixed(2)],
+              ["r Katsayısı", r.toFixed(3)],
+              ["dx (cm)", dx.toFixed(3)]
+            ],
+            chart1Title: "Doku Derinliğine Göre İlaç Profili",
+            chart1: makeLineSvg({
+              x, xLabel: "Doku Derinliği x (cm)", yLabel: "Konsantrasyon C",
+              series: st.map((s, k) => ({ color: cols[k], y: u[s] }))
+            }),
+            chart1Legend: st.map((s, k) => [`t=${(s * dt).toFixed(2)}s`, cols[k]]),
+            chart2Title: "Orta Noktada (x = L/2) Doz-Zaman Eğrisi",
+            chart2: makeLineSvg({
+              x: timeArr, xLabel: "Zaman t (saat)", yLabel: "C(L/2, t)",
+              series: [{ color: "#7c3aed", y: midConc, width: 2.4 }]
+            }),
+            chart2Legend: [["x = L/2 Konsantrasyon", "#7c3aed"]],
+            headers: ["x (cm)", `t = ${(st[0]*dt).toFixed(2)}`, `t = ${(st[2]*dt).toFixed(2)}`, `t = ${p.T.toFixed(2)}`],
+            rows: sampleIndices(p.nx).map(i => [x[i].toFixed(3), u[st[0]][i].toFixed(3), u[st[2]][i].toFixed(3), u[st[3]][i].toFixed(3)])
+          };
+        }
+      },
+
+      pollutant: {
+        title: "4. Çevre: Kirletici Taşınımı (Advection–Diffusion)",
+        eq: "C_t + v C_x = D C_xx",
+        desc: "Bir nehirde kirletici kütlenin akış hızı (v) ile sürüklenmesini ve difüzyonla (D) yayılmasını gösterir. Yüksek Péclet sayısında sayısal salınımlar oluşabilir.",
+        params: [
+          { id: "L", label: "Nehir Uzunluğu (L)", val: 10, step: "any" },
+          { id: "T", label: "Süre (T)", val: 2.5, step: "any" },
+          { id: "v", label: "Akış Hızı (v)", val: 2.0, step: "any" },
+          { id: "D", label: "Difüzyon (D)", val: 0.15, step: "any" },
+          { id: "nx", label: "Uzay Bölmesi (nx)", val: 80, step: 1 },
+          { id: "nt", label: "Zaman Adımı (nt)", val: 100, step: 1 }
+        ],
+        solve(p) {
+          const dx = p.L / p.nx, dt = p.T / p.nt;
+          const r = p.D * dt / (2 * dx * dx);
+          const s = p.v * dt / (4 * dx);
+          const peclet = Math.abs(p.v) * dx / p.D;
+
+          const x = Float64Array.from({ length: p.nx + 1 }, (_, i) => i * dx);
+          const u = Array.from({ length: p.nt + 1 }, () => new Float64Array(p.nx + 1));
+          const x0 = p.L * 0.2;
+          for (let i = 0; i <= p.nx; i++) u[0][i] = Math.exp(-Math.pow((x[i] - x0) / 0.5, 2));
+
+          const m = p.nx - 1;
+          const lower = new Float64Array(m - 1).fill(-r - s);
+          const diag = new Float64Array(m).fill(1 + 2 * r);
+          const upper = new Float64Array(m - 1).fill(-r + s);
+
+          for (let n = 0; n < p.nt; n++) {
+            const rhs = new Float64Array(m);
+            for (let i = 1; i <= m; i++) {
+              rhs[i - 1] = (r + s) * u[n][i - 1] + (1 - 2 * r) * u[n][i] + (r - s) * u[n][i + 1];
+            }
+            const inner = solveTridiagonal(lower, diag, upper, rhs);
+            for (let i = 1; i <= m; i++) u[n + 1][i] = inner[i - 1];
+          }
+
+          const st = [0, Math.round(p.nt * 0.35), Math.round(p.nt * 0.7), p.nt];
+          const cols = ["#2563eb", "#0d9488", "#ea580c", "#dc2626"];
+          const warning = peclet > 2
+            ? `Uyarı: Hücre Péclet sayısı Pe = ${peclet.toFixed(2)} > 2. Standart Crank–Nicolson şemasında hafif sayısal salınımlar (overshoot/undershoot) gözlenebilir; nx değerini artırarak azaltabilirsiniz.`
+            : "";
+
+          return {
+            warning,
+            stats: [
+              ["Hücre Péclet (Pe)", peclet.toFixed(2)],
+              ["Difüzyon r", r.toFixed(3)],
+              ["Taşınım s", s.toFixed(3)],
+              ["Min. Değer (Salınım)", Math.min(...u[p.nt]).toFixed(4)]
+            ],
+            chart1Title: "Kirletici Kütlenin Sürüklenmesi",
+            chart1: makeLineSvg({
+              x, xLabel: "Nehir Konumu (x)", yLabel: "Kirletici C(x,t)",
+              series: st.map((idx, k) => ({ color: cols[k], y: u[idx] }))
+            }),
+            chart1Legend: st.map((idx, k) => [`t=${(idx * dt).toFixed(2)}`, cols[k]]),
+            chart2Title: `Bitiş Profili (t = ${p.T})`,
+            chart2: makeLineSvg({
+              x, xLabel: "Nehir Konumu (x)", yLabel: "C(x, T)",
+              fillLast: true,
+              series: [{ color: "#dc2626", y: u[p.nt], width: 2.3 }]
+            }),
+            chart2Legend: [["Son Konsantrasyon", "#dc2626"]],
+            headers: ["x", "t = 0", `t = ${(st[2]*dt).toFixed(2)}`, `t = ${p.T}`],
+            rows: sampleIndices(p.nx).map(i => [x[i].toFixed(2), u[0][i].toFixed(4), u[st[2]][i].toFixed(4), u[st[3]][i].toFixed(4)])
+          };
+        }
+      },
+
+      battery: {
+        title: "5. Elektrokimya: Li-Ion Elektrot İçi Difüzyon",
+        eq: "c_t = D_s c_xx,   c(L,t) = 1.0 (Şarj)",
+        desc: "Katı hal elektrot parçacığı içinde şarj sırasında lityum iyonlarının merkezden (x=0, yalıtımlı) yüzeye (x=L) doğru dolumunu simüle eder.",
+        params: [
+          { id: "L", label: "Parçacık Yarıçapı", val: 1.0, step: "any" },
+          { id: "T", label: "Şarj Süresi", val: 0.8, step: "any" },
+          { id: "D", label: "Difüzyon (D_s)", val: 0.5, step: "any" },
+          { id: "nx", label: "Uzay Bölmesi (nx)", val: 40, step: 1 },
+          { id: "nt", label: "Zaman Adımı (nt)", val: 80, step: 1 }
+        ],
+        solve(p) {
+          const dx = p.L / p.nx, dt = p.T / p.nt;
+          const r = p.D * dt / (2 * dx * dx);
+          const x = Float64Array.from({ length: p.nx + 1 }, (_, i) => i * dx);
+          const u = Array.from({ length: p.nt + 1 }, () => new Float64Array(p.nx + 1));
+          const soc = new Float64Array(p.nt + 1);
+          const tArr = Float64Array.from({ length: p.nt + 1 }, (_, n) => n * dt);
+
+          // i = 0 (Neumann sıfır akı: hayalet düğüm) .. nx-1
+          const m = p.nx;
+          const lower = new Float64Array(m - 1).fill(-r);
+          const diag = new Float64Array(m).fill(1 + 2 * r);
+          const upper = new Float64Array(m - 1).fill(-r);
+          upper[0] = -2 * r; // simetri/yalıtım koşulu
+
+          for (let n = 0; n < p.nt; n++) {
+            const rhs = new Float64Array(m);
+            rhs[0] = (1 - 2 * r) * u[n][0] + 2 * r * u[n][1];
+            for (let i = 1; i < m; i++) {
+              rhs[i] = r * u[n][i - 1] + (1 - 2 * r) * u[n][i] + r * u[n][i + 1];
+            }
+            rhs[m - 1] += r * 1.0; // yüzey c(L,t) = 1.0
+
+            const sol = solveTridiagonal(lower, diag, upper, rhs);
+            for (let i = 0; i < m; i++) u[n + 1][i] = sol[i];
+            u[n + 1][p.nx] = 1.0;
+            soc[n + 1] = u[n + 1].reduce((acc, v) => acc + v, 0) / (p.nx + 1) * 100;
+          }
+
+          const st = [Math.round(p.nt * 0.1), Math.round(p.nt * 0.35), Math.round(p.nt * 0.65), p.nt];
+          const cols = ["#2563eb", "#0d9488", "#ea580c", "#16a34a"];
+
+          return {
+            stats: [
+              ["Son Doluluk (SoC)", soc[p.nt].toFixed(1) + "%"],
+              ["Merkez Kons. (x=0)", u[p.nt][0].toFixed(4)],
+              ["Yüzey Kons. (x=L)", "1.0000"],
+              ["r Katsayısı", r.toFixed(3)]
+            ],
+            chart1Title: "Elektrot İçi Li-Ion Konsantrasyonu",
+            chart1: makeLineSvg({
+              x, xLabel: "Merkezden Uzaklık (x)", yLabel: "Normalize c/c_max",
+              series: st.map((idx, k) => ({ color: cols[k], y: u[idx] }))
+            }),
+            chart1Legend: st.map((idx, k) => [`t=${(idx * dt).toFixed(2)}`, cols[k]]),
+            chart2Title: "Zamanla Şarj Durumu (SoC %)",
+            chart2: makeLineSvg({
+              x: tArr, xLabel: "Zaman (t)", yLabel: "SoC (%)",
+              series: [{ color: "#16a34a", y: soc, width: 2.5 }]
+            }),
+            chart2Legend: [["Ortalama Doluluk (%)", "#16a34a"]],
+            headers: ["x", `t = ${(st[0]*dt).toFixed(2)}`, `t = ${(st[2]*dt).toFixed(2)}`, `t = ${p.T}`],
+            rows: sampleIndices(p.nx).map(i => [x[i].toFixed(3), u[st[0]][i].toFixed(4), u[st[2]][i].toFixed(4), u[st[3]][i].toFixed(4)])
+          };
+        }
+      },
+
+      material: {
+        title: "6. Çok Katmanlı Malzeme / Jeofizik Isı Dalgası",
+        eq: "u_t = (α(x) u_x)_x",
+        desc: "İki farklı malzemeden oluşan (x < L/2 beton, x ≥ L/2 yalıtım) duvarda periyodik dış sıcaklık dalgasının ilerleyişi.",
+        params: [
+          { id: "L", label: "Duvar Kalınlığı (m)", val: 1.0, step: "any" },
+          { id: "T", label: "Süre (T)", val: 4.0, step: "any" },
+          { id: "a1", label: "Katman 1 α₁", val: 0.25, step: "any" },
+          { id: "a2", label: "Katman 2 α₂", val: 0.04, step: "any" },
+          { id: "nx", label: "Uzay Bölmesi (nx)", val: 50, step: 1 },
+          { id: "nt", label: "Zaman Adımı (nt)", val: 120, step: 1 }
+        ],
+        solve(p) {
+          const dx = p.L / p.nx, dt = p.T / p.nt;
+          const x = Float64Array.from({ length: p.nx + 1 }, (_, i) => i * dx);
+          const alpha = x.map(xi => xi < p.L * 0.5 ? p.a1 : p.a2);
+          const u = Array.from({ length: p.nt + 1 }, () => new Float64Array(p.nx + 1));
+
+          const m = p.nx - 1;
+          const lower = new Float64Array(m - 1);
+          const diag = new Float64Array(m);
+          const upper = new Float64Array(m - 1);
+
+          for (let i = 1; i <= m; i++) {
+            const aL = 0.5 * (alpha[i - 1] + alpha[i]);
+            const aR = 0.5 * (alpha[i] + alpha[i + 1]);
+            const rL = aL * dt / (2 * dx * dx);
+            const rR = aR * dt / (2 * dx * dx);
+            diag[i - 1] = 1 + rL + rR;
+            if (i > 1) lower[i - 2] = -rL;
+            if (i < m) upper[i - 1] = -rR;
+          }
+
+          for (let n = 0; n < p.nt; n++) {
+            const tNext = (n + 1) * dt;
+            const bcL = Math.sin(2 * Math.PI * tNext / p.T);
+            const rhs = new Float64Array(m);
+            for (let i = 1; i <= m; i++) {
+              const aL = 0.5 * (alpha[i - 1] + alpha[i]);
+              const aR = 0.5 * (alpha[i] + alpha[i + 1]);
+              const rL = aL * dt / (2 * dx * dx);
+              const rR = aR * dt / (2 * dx * dx);
+              rhs[i - 1] = rL * u[n][i - 1] + (1 - rL - rR) * u[n][i] + rR * u[n][i + 1];
+              if (i === 1) rhs[i - 1] += rL * bcL;
+            }
+            const inner = solveTridiagonal(lower, diag, upper, rhs);
+            u[n + 1][0] = bcL; u[n + 1][p.nx] = 0;
+            for (let i = 1; i <= m; i++) u[n + 1][i] = inner[i - 1];
+          }
+
+          const st = [Math.round(p.nt * 0.25), Math.round(p.nt * 0.5), Math.round(p.nt * 0.75), p.nt];
+          const cols = ["#dc2626", "#ea580c", "#2563eb", "#0d9488"];
+
+          return {
+            stats: [
+              ["Katman 1 (x < L/2)", `α₁ = ${p.a1}`],
+              ["Katman 2 (x ≥ L/2)", `α₂ = ${p.a2}`],
+              ["dx (m)", dx.toFixed(3)],
+              ["dt", dt.toFixed(3)]
+            ],
+            chart1Title: "Çok Katmanlı Duvarda Sıcaklık Dalgası",
+            chart1: makeLineSvg({
+              x, xLabel: "Derinlik x (m)", yLabel: "Sıcaklık u(x,t)",
+              series: st.map((idx, k) => ({ color: cols[k], y: u[idx] }))
+            }),
+            chart1Legend: st.map((idx, k) => [`t=${(idx * dt).toFixed(2)}`, cols[k]]),
+            chart2Title: "Ortam Yayılım Katsayısı α(x)",
+            chart2: makeLineSvg({
+              x, xLabel: "Derinlik x (m)", yLabel: "α(x)",
+              series: [{ color: "#475569", y: alpha, width: 2.5 }]
+            }),
+            chart2Legend: [["Katman Geçişi (x = L/2)", "#475569"]],
+            headers: ["x (m)", "α(x)", `t = ${(st[0]*dt).toFixed(2)}`, `t = ${(st[2]*dt).toFixed(2)}`],
+            rows: sampleIndices(p.nx).map(i => [x[i].toFixed(3), alpha[i].toFixed(3), u[st[0]][i].toFixed(4), u[st[2]][i].toFixed(4)])
+          };
+        }
+      }
+    };
+
+    function sampleIndices(nx) {
+      const stride = Math.max(1, Math.floor(nx / 10));
+      const idx = [];
+      for (let i = 0; i <= nx; i += stride) idx.push(i);
+      if (idx[idx.length - 1] !== nx) idx.push(nx);
+      return idx;
+    }
+
+    let activeModelKey = "heat";
+
+    function renderControls(model) {
+      const wrap = document.getElementById("controls-container");
+      wrap.innerHTML = "";
+      for (const p of model.params) {
+        const div = document.createElement("div");
+        div.className = "field";
+        div.innerHTML = `<label for="p-${p.id}">${p.label}</label><input id="p-${p.id}" type="number" step="${p.step}" value="${p.val}">`;
+        wrap.appendChild(div);
+      }
+      const btnDiv = document.createElement("div");
+      btnDiv.className = "field";
+      btnDiv.innerHTML = `<button class="btn" id="run-btn">Hesapla ve Çiz</button>`;
+      wrap.appendChild(btnDiv);
+      document.getElementById("run-btn").addEventListener("click", runActiveModel);
+    }
+
+    function runActiveModel() {
+      const model = MODELS[activeModelKey];
+      const vals = {};
+      for (const p of model.params) {
+        const raw = document.getElementById(`p-${p.id}`).value;
+        vals[p.id] = p.step === 1 ? Math.max(4, parseInt(raw, 10) || p.val) : parseFloat(raw);
+      }
+
+      const res = model.solve(vals);
+
+      const noteBox = document.getElementById("note-box");
+      if (res.warning) {
+        noteBox.textContent = res.warning;
+        noteBox.style.display = "block";
+      } else {
+        noteBox.style.display = "none";
+      }
+
+      document.getElementById("stats-container").innerHTML = res.stats
+        .map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`)
+        .join("");
+
+      document.getElementById("chart1-title").textContent = res.chart1Title;
+      document.getElementById("svg-1").innerHTML = res.chart1;
+      document.getElementById("chart1-legend").innerHTML = res.chart1Legend
+        .map(([t, c]) => `<span><i class="dot" style="background:${c}"></i>${t}</span>`).join("");
+
+      document.getElementById("chart2-title").textContent = res.chart2Title;
+      document.getElementById("svg-2").innerHTML = res.chart2;
+      document.getElementById("chart2-legend").innerHTML = res.chart2Legend
+        .map(([t, c]) => `<span><i class="dot" style="background:${c}"></i>${t}</span>`).join("");
+
+      document.getElementById("tbl-head").innerHTML = `<tr>${res.headers.map(h => `<th>${h}</th>`).join("")}</tr>`;
+      document.getElementById("tbl-body").innerHTML = res.rows
+        .map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+    }
+
+    function switchModel(key) {
+      activeModelKey = key;
+      const model = MODELS[key];
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.model === key));
+      document.getElementById("model-title").textContent = model.title;
+      document.getElementById("model-eq").textContent = model.eq;
+      document.getElementById("model-desc").textContent = model.desc;
+      renderControls(model);
+      runActiveModel();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchModel(btn.dataset.model));
+    });
+
+    window.addEventListener("DOMContentLoaded", () => switchModel("heat"));
+  </script>
+</body>
+</html>
